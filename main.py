@@ -269,37 +269,77 @@ def open_media_file(file_path):
 
 
 def _android_open_file(file_path):
+    """Eki telefondaki uygun bir uygulamayla (PDF okuyucu, galeri...) açar.
+
+    Uygulamanın kendi klasörü başka uygulamalara kapalı olduğu için dosyanın bir kopyası
+    İndirilenler/NotAlarmi klasörüne konur ve oradan açtırılır. Aynı dosya tekrar açılırsa
+    yeni kopya oluşturulmaz.
+    """
     from jnius import autoclass
     PythonActivity = autoclass("org.kivy.android.PythonActivity")
     Intent = autoclass("android.content.Intent")
-    File = autoclass("java.io.File")
     MimeTypeMap = autoclass("android.webkit.MimeTypeMap")
+    Build = autoclass("android.os.Build$VERSION")
 
     ctx = PythonActivity.mActivity
-    file_obj = File(file_path)
     ext = os.path.splitext(file_path)[1].replace(".", "").lower()
     mime_type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) or "*/*"
 
-    # Uygulamanın kendi klasöründeki dosyayı başka bir uygulamaya FileProvider ile açtırıyoruz.
-    uri = None
-    for provider_cls in ("androidx.core.content.FileProvider", "android.support.v4.content.FileProvider"):
-        try:
-            FileProvider = autoclass(provider_cls)
-            uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", file_obj)
-            break
-        except Exception:
-            continue
-    if uri is None:
-        # Yedek yol: eski usul file:// adresi (bazı cihazlarda çalışmayabilir)
-        StrictMode = autoclass("android.os.StrictMode")
-        VmPolicyBuilder = autoclass("android.os.StrictMode$VmPolicy$Builder")
-        StrictMode.setVmPolicy(VmPolicyBuilder().build())
-        uri = autoclass("android.net.Uri").fromFile(file_obj)
+    if Build.SDK_INT >= 29:
+        uri = _android_shared_copy_uri(ctx, file_path, mime_type)
+    else:
+        uri = _android_legacy_file_uri(ctx, file_path)
 
     intent = Intent(Intent.ACTION_VIEW)
     intent.setDataAndType(uri, mime_type)
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION)
     ctx.startActivity(intent)
+
+
+def _android_shared_copy_uri(ctx, file_path, mime_type):
+    """Android 10+: dosyayı MediaStore üzerinden İndirilenler/NotAlarmi'ye kopyalar, content:// adresini döndürür."""
+    from jnius import autoclass
+    Downloads = autoclass("android.provider.MediaStore$Downloads")
+    ContentValues = autoclass("android.content.ContentValues")
+    ContentUris = autoclass("android.content.ContentUris")
+
+    resolver = ctx.getContentResolver()
+    collection = Downloads.EXTERNAL_CONTENT_URI
+    name = os.path.basename(file_path)  # başındaki kısa kod aynı adlı farklı dosyaları ayırır
+    folder = "Download/NotAlarmi/"
+
+    cursor = resolver.query(collection, ["_id"], "_display_name=? AND relative_path=?", [name, folder], None)
+    if cursor is not None:
+        try:
+            if cursor.moveToFirst():
+                return ContentUris.withAppendedId(collection, cursor.getLong(0))
+        finally:
+            cursor.close()
+
+    values = ContentValues()
+    values.put("_display_name", name)
+    values.put("mime_type", mime_type)
+    values.put("relative_path", folder)
+    uri = resolver.insert(collection, values)
+    pfd = resolver.openFileDescriptor(uri, "w")
+    with open(file_path, "rb") as src, os.fdopen(pfd.detachFd(), "wb") as out:
+        shutil.copyfileobj(src, out)
+    return uri
+
+
+def _android_legacy_file_uri(ctx, file_path):
+    """Android 9 ve öncesi: dosyayı uygulamanın dış klasörüne kopyalayıp file:// adresiyle açar."""
+    from jnius import autoclass
+    File = autoclass("java.io.File")
+    StrictMode = autoclass("android.os.StrictMode")
+    VmPolicyBuilder = autoclass("android.os.StrictMode$VmPolicy$Builder")
+
+    target_dir = ctx.getExternalFilesDir(None).getAbsolutePath()
+    target = os.path.join(target_dir, os.path.basename(file_path))
+    if not os.path.exists(target):
+        shutil.copy2(file_path, target)
+    StrictMode.setVmPolicy(VmPolicyBuilder().build())
+    return autoclass("android.net.Uri").fromFile(File(target))
 
 
 def make_topbar(title, on_back=None):

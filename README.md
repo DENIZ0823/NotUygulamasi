@@ -67,3 +67,5 @@ Beklenmeyen bir hata olursa uygulama kapanmaz. Hatanın ayrıntısı uygulama kl
 
 - Telefon yeniden başlatıldıktan sonra hatırlatmaların devam etmesi için uygulamanın bir kez açılması gerekir.
 - Android 14 ve sonrasında kullanıcı kalıcı bildirimleri de kaydırabilir. Uygulama bu durumda bildirimi yeniden gösterir.
+- Android'de bir eki açınca dosyanın bir kopyası **İndirilenler/NotAlarmi** klasörüne konur, çünkü diğer uygulamalar (PDF okuyucu, galeri) uygulamanın kendi klasörüne erişemiyor.
+- APK yalnızca 64-bit ARM (arm64-v8a) telefonlar için derleniyor.

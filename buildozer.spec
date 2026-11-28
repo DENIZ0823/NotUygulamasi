@@ -23,10 +23,15 @@ android.permissions = POST_NOTIFICATIONS, FOREGROUND_SERVICE, VIBRATE, WAKE_LOCK
 # Play Store'a koymak istenirse güncellenmeli; APK olarak kurmak için sorun değil.
 android.api = 33
 android.minapi = 24
-android.archs = arm64-v8a, armeabi-v7a
+# Sadece arm64: son yıllardaki telefonların neredeyse hepsi. İki mimari birlikte derlenince
+# python-for-android'in pip kurulumu bozuluyordu.
+android.archs = arm64-v8a
 android.accept_sdk_license = True
 android.enable_androidx = True
 android.gradle_dependencies = androidx.core:core:1.9.0
+
+# Derlemenin her seferinde aynı sonucu vermesi için python-for-android sürümü sabit
+p4a.branch = v2026.05.09
 
 [buildozer]
 log_level = 2
