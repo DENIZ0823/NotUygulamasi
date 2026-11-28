@@ -1,0 +1,25 @@
+# Sanal ortam
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+
+# Kişisel veriler (kendi notların ve ekleri)
+notes.db
+attachments/
+hata_kaydi.txt
+
+# Android derleme çıktıları
+.buildozer/
+bin/
+
+# Eski sürüm yedeği
+_eski_surum/
+
+# Editör / sistem
+.vscode/
+.idea/
+desktop.ini
+Thumbs.db

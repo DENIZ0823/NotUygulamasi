@@ -1,0 +1,52 @@
+# Her push'ta Android APK'yı GitHub sunucularında derler.
+# Bitince: GitHub'da repo → Actions → son çalışma → "Artifacts" → NotAlarmi-apk
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # Actions sekmesinden elle de başlatılabilir
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Sistem paketleri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip autoconf automake libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
+
+      - name: Buildozer
+        run: pip install --upgrade buildozer "cython<3.0" setuptools
+
+      # SDK/NDK ve derlenmiş paketleri sakla: ilk derleme ~30-40 dk, sonrakiler çok daha kısa
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer
+            .buildozer
+          key: buildozer-${{ hashFiles('buildozer.spec') }}
+          restore-keys: buildozer-
+
+      - name: APK derle
+        run: yes | buildozer -v android debug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NotAlarmi-apk
+          path: bin/*.apk
+          if-no-files-found: error
